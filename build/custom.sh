@@ -54,6 +54,9 @@ if [ -f "$luci_support_script" ]; then
   fi
 fi
 
+# 确保可以正常生成配置软连接
+sed -i '/mkdir -p \/var\/lib\/nginx/a\        [ -e "${UCI_CONF}" ] || ln -sf /var/lib/nginx/uci.conf "${UCI_CONF}"' feeds/packages/net/nginx/files/nginx.init
+
 echo 删除证书定时更新计划任务
 sed -i 's#install_cron_job(CRON_C.*);#// &#' feeds/packages/net/nginx-util/src/nginx-ssl-util.hpp
 sed -i 's#remove_cron_job(CRON_CHECK);#// &#' feeds/packages/net/nginx-util/src/nginx-ssl-util.hpp

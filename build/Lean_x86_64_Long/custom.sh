@@ -281,7 +281,7 @@ CONFIG_PACKAGE_luci-app-accesscontrol=y #上网时间控制
 CONFIG_PACKAGE_luci-app-wol=n #网络唤醒
 CONFIG_PACKAGE_luci-app-nps=n #nps内网穿透
 CONFIG_PACKAGE_luci-app-frpc=y #Frp内网穿透
-CONFIG_PACKAGE_luci-app-nlbwmon=y #宽带流量监控
+CONFIG_PACKAGE_luci-app-nlbwmon=n #宽带流量监控
 CONFIG_PACKAGE_luci-app-wrtbwmon=y #实时流量监测
 CONFIG_PACKAGE_luci-app-haproxy-tcp=n #Haproxy负载均衡
 CONFIG_PACKAGE_luci-app-diskman=n #磁盘管理磁盘信息
@@ -323,10 +323,17 @@ EOF
 cat >> .config <<EOF
 CONFIG_PACKAGE_luci-theme-argon=y
 CONFIG_PACKAGE_luci-theme-edge=n
+
+# 主题 luci-theme-maofan
+CONFIG_PACKAGE_maofan-data=y
+CONFIG_PACKAGE_luci-app-maofan=y
+CONFIG_PACKAGE_luci-theme-maofan=y
+CONFIG_PACKAGE_nlbwmon=y
 EOF
 
 # 常用软件包:
 cat >> .config <<EOF
+CONFIG_PACKAGE_uci=y
 CONFIG_PACKAGE_firewall4=y
 CONFIG_PACKAGE_curl=y
 CONFIG_PACKAGE_htop=y

@@ -302,6 +302,12 @@ CONFIG_PACKAGE_iptables-mod-conntrack-extra=y
 # LuCI主题:
 CONFIG_PACKAGE_luci-theme-argon=y
 
+# 主题 luci-theme-maofan
+CONFIG_PACKAGE_maofan-data=y
+CONFIG_PACKAGE_luci-app-maofan=y
+CONFIG_PACKAGE_luci-theme-maofan=y
+CONFIG_PACKAGE_nlbwmon=y
+
 # Enable Luci App
 CONFIG_PACKAGE_luci-app-adguardhome=n
 CONFIG_PACKAGE_luci-app-adguardhome_INCLUDE_binary=n
@@ -325,8 +331,8 @@ CONFIG_PACKAGE_luci-app-filetransfer=n #文件传输
 # CONFIG_PACKAGE_luci-app-quickfile=y #quickfile文件管理器
 
 # istorex插件
-CONFIG_PACKAGE_luci-app-istorex=y
-CONFIG_PACKAGE_luci-app-quickstart=y
+CONFIG_PACKAGE_luci-app-istorex=n
+CONFIG_PACKAGE_luci-app-quickstart=n
 
 # Proxy
 #  OpenClash
@@ -361,6 +367,9 @@ CONFIG_PACKAGE_uhttpd=n
 CONFIG_PACKAGE_uhttpd-mod-ubus=n
 CONFIG_PACKAGE_luci-nginx=y
 CONFIG_PACKAGE_nginx-util=y
+
+# 常用软件包:
+CONFIG_PACKAGE_uci=y
 EOF
 
 

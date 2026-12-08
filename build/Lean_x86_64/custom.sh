@@ -332,10 +332,17 @@ EOF
 cat >> .config <<EOF
 CONFIG_PACKAGE_luci-theme-argon=y
 CONFIG_PACKAGE_luci-theme-edge=n
+
+# 主题 luci-theme-maofan
+CONFIG_PACKAGE_maofan-data=y
+CONFIG_PACKAGE_luci-app-maofan=y
+CONFIG_PACKAGE_luci-theme-maofan=y
+CONFIG_PACKAGE_nlbwmon=y
 EOF
 
 # 常用软件包:
 cat >> .config <<EOF
+CONFIG_PACKAGE_uci=y
 CONFIG_PACKAGE_firewall4=y
 CONFIG_PACKAGE_curl=y
 CONFIG_PACKAGE_htop=y
