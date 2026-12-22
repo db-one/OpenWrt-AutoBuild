@@ -61,29 +61,24 @@ function storage_info()
 } # storage_info
 
 
-# query various systems and send some stuff to the background for overall faster execution.
-# Works only with ambienttemp and batteryinfo since A20 is slow enough :)
-ip_address=$(get_ip_addresses &)
+# 获取各网卡 IPv4 地址
+# 说明: 原写法 $(get_ip_addresses &) 里的 & 并无意义——命令替换本身就要等子 shell
+# 结束才能拿到输出, 加 & 只多 fork 一层, 不提速。这里直接调用。
+ip_address=$(get_ip_addresses)
 storage_info
 critical_load=$(( 1 + $(grep -c processor /proc/cpuinfo) / 2 ))
 
-# get uptime, logged in users and load in one take
-UptimeString=$(uptime | tr -d ',')
-time=$(awk -F" " '{print $3" "$4}' <<<"${UptimeString}")
-load="$(awk -F"average: " '{print $2}'<<<"${UptimeString}")"
-case ${time} in
-	1:*) # 1-2 hours
-		time=$(awk -F" " '{print $3" 小时"}' <<<"${UptimeString}")
-		;;
-	*:*) # 2-24 hours
-		time=$(awk -F" " '{print $3" 小时"}' <<<"${UptimeString}")
-		;;
-	*days) # days
-		days=$(awk -F" " '{print $3"天"}' <<<"${UptimeString}")
-		time=$(awk -F" " '{print $5}' <<<"${UptimeString}")
-		time="$days "$(awk -F":" '{print $1"小时 "$2"分钟"}' <<<"${time}")
-		;;
-esac
+# 运行时间与负载: 直接读 /proc, 避免 busybox uptime 的格式/本地化差异
+# (原写法把 "15 days, 47 min" 里的 47 误当成小时, 输出 "15天 47小时 分钟")
+uptime_sec=$(awk '{print int($1)}' /proc/uptime)
+up_days=$(( uptime_sec / 86400 ))
+up_hours=$(( (uptime_sec % 86400) / 3600 ))
+up_mins=$(( (uptime_sec % 3600) / 60 ))
+time=""
+[[ $up_days -gt 0 ]] && time="${up_days}天 "
+[[ $up_days -gt 0 || $up_hours -gt 0 ]] && time="${time}${up_hours}小时 "
+time="${time}${up_mins}分钟"
+load=$(awk '{print $1" "$2" "$3}' /proc/loadavg)
 
 
 # memory and swap
@@ -95,9 +90,10 @@ swap_usage=$( (awk '/Swap/ { printf("%3.0f", $3/$2*100) }' <<<${swap_info} 2>/de
 swap_total=$(awk '{print $(2)}' <<<${swap_info})
 
 # cpu info
-cpu_temp=$(cpuinfo | grep -v '.sh')
+cpu_raw=$(cpuinfo | grep -v '\.sh')
 cpuinfox=$(cat /proc/cpuinfo | grep name | cut -f2 -d: | uniq -c)
-cpuinfo=`echo $cpuinfox | sed 's/.*G*./& 核心x/g' | sed -r 's/^(..)(.*)/\2\1/'`
+cpu_model=$(echo $cpuinfox | sed 's/.*G*./& 核心x/g' | sed -r 's/^(..)(.*)/\2\1/')
+cpu_freq=$(grep -oE '\(?[0-9]+\.?[0-9]*MHz\)?' <<<"$cpu_raw" | head -1)
 
 # chassis vendor
 chassis_vendor=`cat /tmp/sysinfo/model`
@@ -107,18 +103,15 @@ chassis_vendor=`cat /tmp/sysinfo/model`
 printf "制 造 商:  \x1B[92m%s\x1B[0m" "$chassis_vendor"
 echo ""
 
-printf "处 理 器:  \x1B[92m%s\x1B[0m" "$cpuinfo"
-echo ""
-
-printf "CPU 信息: \x1B[92m%s\x1B[0m" "$cpu_temp"
+printf "处 理 器:  \x1B[92m%s %s\x1B[0m" "$cpu_model" "$cpu_freq"
 echo ""
 
 display "系统负载" "${load%% *}" "${critical_load}" "0" "" "${load#* }"
 printf "运行时间:  \x1B[92m%s\x1B[0m\t\t" "$time"
 echo "" # fixed newline
 
-display "内存已用" "$memory_usage" "70" "0" "%" " 总空间： ${memory_total}MB"
-display "交换内存" "$swap_usage" "10" "0" "%" " 总空间： $swap_total""Mb"
+display "内存已用" "$memory_usage" "70" "0" "%" " 总空间： ${memory_total}MiB"
+display "交换内存" "$swap_usage" "10" "0" "%" " 总空间： $swap_total""MiB"
 printf "IP  地址:  \x1B[92m%s\x1B[0m" "$ip_address"
 echo "" # fixed newline
 
@@ -127,9 +120,34 @@ echo ""
 
 echo ""
 echo -e "------------------------------硬盘使用率---------------------------"
-#显示指定路径
-echo " 系统空间              类型            总数      已用      可用   使用率  挂载点"
-df -hT /
+# 用 awk 接管 df -hT / 的输出: 汉化表头 + 按列宽竖向对齐
+# 中文字宽按 2 格计(hw 数组), 数值列按实际字符宽度, 取较大者作为列宽
+df -hT / | awk '
+NR==1 { next }
+{
+	for(i=1;i<=7;i++) if(length($i)>w[i]) w[i]=length($i)
+	n++
+	for(i=1;i<=7;i++) f[n,i]=$i
+}
+END{
+	h[1]="文件系统"; h[2]="类型"; h[3]="大小"; h[4]="已用"; h[5]="可用"; h[6]="使用率"; h[7]="挂载点"
+	hw[1]=8; hw[2]=4; hw[3]=4; hw[4]=4; hw[5]=4; hw[6]=6; hw[7]=6
+	for(i=1;i<=7;i++) cw[i]=(hw[i]>w[i]?hw[i]:w[i])
+	s=""
+	for(i=1;i<=7;i++){
+		s=s h[i]
+		if(i<7){ for(j=hw[i];j<cw[i];j++)s=s" "; s=s"  " }
+	}
+	print s
+	for(r=1;r<=n;r++){
+		s=""
+		for(i=1;i<=7;i++){
+			s=s f[r,i]
+			if(i<7){ for(j=length(f[r,i]);j<cw[i];j++)s=s" "; s=s"  " }
+		}
+		print s
+	}
+}'
 
 echo ""
 
