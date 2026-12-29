@@ -23,7 +23,13 @@ src/gz openwrt_telephony https://downloads.immortalwrt.org/releases/24.10-SNAPSH
 EOF
 
 # 指示灯定义
-if ! grep -q "option name 'LAN'" /etc/config/system; then
+if grep -q '^config led' /etc/config/system; then
+	awk '/^[ \t]*config[ \t]/ { skip = ($0 ~ /^[ \t]*config[ \t]+led([ \t]|$)/) } !skip { print }' \
+		/etc/config/system > /etc/config/system.new && mv /etc/config/system.new /etc/config/system
+fi
+
+# 指示灯定义
+
     cat >> "/etc/config/system" << 'EOF'
 config led
 	option name 'LAN'
@@ -46,77 +52,9 @@ config led
 	option delayon '100'
 	option delayoff '1500'
 EOF
-fi
 
-# ================ WIFI设置 =======================================
-
-# 检查初始配置文件
-if ! grep -q "option ssid 'ImmortalWrt'" /etc/config/wireless; then
-    echo "检测到 /etc/config/wireless 文件不包含 ImmortalWrt 的 SSID，跳过配置"
-    exit 0
-fi
-
-# 配置SSID信息
-configure_wifi() {
-    local radio=$1
-    local channel=$2
-    local htmode=$3
-    local txpower=$4
-    local ssid=$5
-    local key=$6
-    local encryption=$7
-
-    # 无需设置 band，系统自动推断
-    uci -q batch <<EOC
-set wireless.radio${radio}.channel="${channel}"
-set wireless.radio${radio}.htmode="${htmode}"
-set wireless.radio${radio}.mu_beamformer='1'
-set wireless.radio${radio}.country='US'
-set wireless.radio${radio}.txpower="${txpower}"
-set wireless.radio${radio}.cell_density='0'
-set wireless.radio${radio}.disabled='0'
-
-set wireless.default_radio${radio}.ssid="${ssid}"
-set wireless.default_radio${radio}.encryption="${encryption}"
-set wireless.default_radio${radio}.key="${key}"
-set wireless.default_radio${radio}.time_advertisement='2'
-set wireless.default_radio${radio}.time_zone='CST-8'
-set wireless.default_radio${radio}.wnm_sleep_mode='1'
-set wireless.default_radio${radio}.wnm_sleep_mode_no_keys='1'
-EOC
-
-    # 特殊加密设置
-    if [ "$encryption" = "sae-mixed" ]; then
-        uci set wireless.default_radio${radio}.ocv='0'
-        uci set wireless.default_radio${radio}.disassoc_low_ack='0'
-    fi
-}
-
-# 配置无线接口
-#            接口顺序    信道     HT频宽      功率      SSID               密码            加密方式
-configure_wifi 0      149     'HE80'      24     'JDC_Guest'       '123456789'     'sae-mixed'
-configure_wifi 1      11      'HE20'      24     'MX-SmartHome'    '123456789'     'psk2+ccmp'
-configure_wifi 2      44      'HE160'     24     'AX6600_5G'       '123456789'     'sae-mixed'
-
-# 添加 radio1 的第二个接口
-uci set wireless.wifinet3=wifi-iface
-uci set wireless.wifinet3.device='radio1'
-uci set wireless.wifinet3.mode='ap'
-uci set wireless.wifinet3.network='lan'
-uci set wireless.wifinet3.ssid='AX6600'
-uci set wireless.wifinet3.encryption='psk2+ccmp'
-uci set wireless.wifinet3.key='123456789'
-uci set wireless.wifinet3.time_advertisement='2'
-uci set wireless.wifinet3.time_zone='CST-8'
-uci set wireless.wifinet3.wnm_sleep_mode='1'
-uci set wireless.wifinet3.wnm_sleep_mode_no_keys='1'
-uci set wireless.wifinet3.disassoc_low_ack='0'
-
-# 提交并重启
-uci commit wireless
-wifi
-
-# =======================================================
+# 重新载入led配置
+/etc/init.d/led reload
 
 
 
